@@ -5,6 +5,8 @@ use tauri::Manager;
 mod desktop;
 #[cfg(target_os = "macos")]
 mod dock_menu;
+#[cfg(target_os = "macos")]
+mod typing_stats;
 #[cfg(windows)]
 mod game_mode;
 #[cfg(any(windows, target_os = "macos"))]
@@ -43,6 +45,10 @@ fn main() {
             desktop::close_pet_menu,
             #[cfg(target_os = "macos")]
             desktop::set_macos_input,
+            #[cfg(target_os = "macos")]
+            typing_stats::get_typing_stats,
+            #[cfg(target_os = "macos")]
+            typing_stats::set_typing_stats_enabled,
         ])
         .on_window_event(|window, event| {
             if window.label() == "pet-menu" {
@@ -101,6 +107,8 @@ fn main() {
             }
             #[cfg(target_os = "macos")]
             pet_input::macos::stop();
+            #[cfg(target_os = "macos")]
+            typing_stats::stop();
             desktop::flush_settings(app);
         }
     });

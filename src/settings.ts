@@ -29,6 +29,49 @@ const macosInputLabels: Record<MacosInputStatus, { action?: string; detail: stri
   unavailable: { action: '重试', detail: '暂时无法开启键鼠同步，请重试或重新打开应用。' },
   unsupported: { detail: '全局键鼠同步需要 macOS 10.15 或更高版本。' },
 };
+interface TypingStats { enabled: boolean; authorized: boolean; today: number }
+const typingStatsSection = document.querySelector<HTMLElement>('#typing-stats')!;
+const typingStatsCount = document.querySelector<HTMLOutputElement>('#typing-stats-count')!;
+const typingStatsAction = document.querySelector<HTMLButtonElement>('#typing-stats-action')!;
+const typingStatsStatus = document.querySelector<HTMLParagraphElement>('#typing-stats-status')!;
+let typingStatsState: TypingStats | undefined;
+let typingStatsBusy = false;
+let typingStatsSupported = false;
+
+function displayTypingStats(stats: TypingStats): void {
+  typingStatsState = stats;
+  typingStatsCount.value = `${stats.today.toLocaleString('zh-CN')} 字`;
+  typingStatsAction.textContent = stats.enabled ? '停止统计' : '开始统计';
+  typingStatsStatus.textContent = !stats.enabled ? '未开启。' : stats.authorized
+    ? '统计会话已开启（仅文本编辑）。'
+    : '等待授权：系统设置 → 隐私与安全性 → 辅助功能。';
+}
+
+async function refreshTypingStats(enabled?: boolean): Promise<void> {
+  if (!tauri || !typingStatsSupported || typingStatsBusy) return;
+  typingStatsBusy = true;
+  typingStatsAction.disabled = true;
+  try {
+    const stats = enabled === undefined
+      ? await tauri.core.invoke<TypingStats>('get_typing_stats')
+      : await tauri.core.invoke<TypingStats>('set_typing_stats_enabled', { enabled });
+    displayTypingStats(stats);
+  } catch {
+    typingStatsStatus.textContent = '无法读取或更新中文统计，请重试。';
+  } finally {
+    typingStatsBusy = false;
+    typingStatsAction.disabled = false;
+  }
+}
+
+typingStatsAction.addEventListener('click', () => {
+  if (typingStatsState) void refreshTypingStats(!typingStatsState.enabled);
+  else void refreshTypingStats();
+});
+window.setInterval(() => {
+  if (!document.hidden) void refreshTypingStats();
+}, 2000);
+
 let macosInputState: MacosInputStatus | undefined;
 let macosInputUpdating = false;
 let macosInputRefreshPending = false;
@@ -73,6 +116,9 @@ async function loadSettings(): Promise<void> {
       await tauri.core.invoke<PetSettings>('get_pet_settings');
     displayPreferences(preferences, autostart, overFullscreen);
     displayMacosInput(macosInput);
+    typingStatsSupported = macosInput !== undefined;
+    typingStatsSection.hidden = !typingStatsSupported;
+    if (typingStatsSupported) void refreshTypingStats();
     gameMode.hidden = gameModeEnabled === undefined;
     gameModeAction.hidden = gameModeEnabled === true;
     gameModeActive.hidden = gameModeEnabled !== true;
