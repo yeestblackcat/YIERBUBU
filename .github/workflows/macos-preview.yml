@@ -1,0 +1,67 @@
+name: Build macOS typing-stats preview
+
+on:
+  push:
+    branches:
+      - feat/macos-chinese-typing-stats
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.repository == 'yeestblackcat/YIERBUBU'
+    name: macOS ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Verify Han counting core
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror tests/typing_stats_core_test.c -o "${RUNNER_TEMP}/typing-stats-test"
+          "${RUNNER_TEMP}/typing-stats-test"
+      - name: Install dependencies
+        run: npm ci
+      - name: Type check and bundle web assets
+        run: npm run build
+      - name: Build macOS application and DMG
+        run: npm run tauri:build -- --bundles app,dmg
+      - name: Verify and collect DMG
+        shell: bash
+        run: |
+          set -euo pipefail
+          app=src-tauri/target/release/bundle/macos/YIERBUBU.app
+          test -d "$app"
+          codesign --verify --deep --strict "$app"
+          mkdir -p release-assets
+          shopt -s nullglob
+          dmgs=(src-tauri/target/release/bundle/dmg/*.dmg)
+          test "${#dmgs[@]}" -eq 1
+          hdiutil verify "${dmgs[0]}"
+          cp "${dmgs[0]}" "release-assets/YIERBUBU-macos-${{ matrix.arch }}-preview.dmg"
+          (cd release-assets && shasum -a 256 *.dmg > SHA256SUMS.txt)
+      - name: Upload installable DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: YIERBUBU-macos-${{ matrix.arch }}-preview
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 30

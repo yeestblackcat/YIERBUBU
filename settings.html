@@ -70,6 +70,15 @@
               <p id="macos-input-status" role="status"></p>
             </div>
           </section>
+          <section id="typing-stats" aria-labelledby="typing-stats-title" hidden>
+            <h2 id="typing-stats-title">今日中文输入 · 实验功能</h2>
+            <div class="switch-row">
+              <output id="typing-stats-count" aria-live="polite">0 字</output>
+              <button type="button" id="typing-stats-action">开始统计</button>
+            </div>
+            <p id="typing-stats-status" role="status"></p>
+            <p class="typing-stats-note">仅统计 macOS 文本编辑（TextEdit）前台文档的新增汉字估算值，粘贴可能计入，删除不扣减。每次启动桌宠均默认关闭；开启需要辅助功能授权。仅在本机保存每日数字，不保存输入内容。</p>
+          </section>
         </fieldset>
         <p role="status" id="settings-status" hidden></p>
       </form>
